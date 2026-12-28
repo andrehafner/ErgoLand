@@ -526,7 +526,15 @@
     "websiteLink": "https://docs.ergoplatform.com",
     "githubLink": "https://github.com/ergoplatform/ergodocs",
     "logo": "logo/project/ergodocs.png",
-    "category": "Discover"
+    "category": "Discover",
+    "evidence": {
+      "scope": "documentation",
+      "network": "not-applicable",
+      "status": "published",
+      "source": "https://docs.ergoplatform.com/",
+      "checkedAt": "2026-12-28",
+      "note": "Documentation home lists getting-started, learning and development resources."
+    }
   },
   {
     "name": "Ergo Explorer",
@@ -1071,7 +1079,15 @@
     "websiteLink": "https://www.ergonames.io",
     "githubLink": "https://github.com/ergonames",
     "logo": "logo/project/ergonames.png",
-    "category": "DApp"
+    "category": "DApp",
+    "evidence": {
+      "scope": "deployment",
+      "network": "mainnet",
+      "status": "public-beta",
+      "source": "https://docs.ergoplatform.com/eco/ergonames/",
+      "checkedAt": "2026-12-28",
+      "note": "Beta test names are intended to be reset at genesis; they are not intended to have economic value. No registration tested."
+    }
   },
   {
     "name": "Ergone",
@@ -1223,7 +1239,15 @@
     "websiteLink": "https://ergoplatform.org/en/mobile-wallets",
     "githubLink": "https://github.com/ergoplatform/ergo-wallet-app",
     "logo": null,
-    "category": "Wallet"
+    "category": "Wallet",
+    "evidence": {
+      "scope": "release",
+      "network": "unknown",
+      "status": "published",
+      "source": "https://github.com/ergoplatform/ergo-wallet-app/releases/tag/v2.5.5",
+      "checkedAt": "2026-12-28",
+      "note": "v2.5.5 release notes. Installation was not checked; the notes say iOS is not back in the App Store."
+    }
   },
   {
     "name": "Ergo Paper Wallet",
