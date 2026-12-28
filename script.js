@@ -12,6 +12,76 @@ let featuredProjects = [];
 let allProjects = [];
 let customCategoryOrder = [];
 let activeCategory = null;
+let duplicateNames = new Set();
+
+const evidenceScopes = {
+    documentation: 'Documentation',
+    deployment: 'Deployment',
+    release: 'Release'
+};
+const evidenceStatuses = {
+    published: 'Published',
+    'public-beta': 'Public beta',
+    experimental: 'Experimental',
+    paused: 'Paused',
+    retired: 'Retired'
+};
+const evidenceNetworks = {
+    mainnet: 'Mainnet',
+    testnet: 'Testnet',
+    'not-applicable': 'Not applicable',
+    unknown: 'Not recorded'
+};
+
+function projectNameKey(project) {
+    return String(project.name || '').trim().toLowerCase();
+}
+
+function webUrl(value, httpsOnly = false) {
+    if (typeof value !== 'string') return null;
+    try {
+        const url = new URL(value);
+        if (!url.hostname || url.username || url.password) return null;
+        if (url.protocol !== 'https:' && (httpsOnly || url.protocol !== 'http:')) return null;
+        return url;
+    } catch {
+        return null;
+    }
+}
+
+function duplicateLocation(project) {
+    const website = webUrl(project.websiteLink);
+    const repo = webUrl(project.githubLink) || webUrl(project.githubLink2);
+    if (!website) return repo ? repo.hostname + repo.pathname.replace(/\/$/, '') : 'No website listed';
+    const sharedDomain = allProjects.some(other =>
+        other !== project && projectNameKey(other) === projectNameKey(project) &&
+        webUrl(other.websiteLink)?.hostname === website.hostname);
+    if (!sharedDomain) return website.hostname;
+    const location = website.hostname + website.pathname.replace(/\/$/, '');
+    return repo ? location + ' · ' + repo.hostname + repo.pathname.replace(/\/$/, '') : location;
+}
+
+// Metadata is optional. A status describes its evidence scope, not overall safety or uptime.
+function readEvidence(project) {
+    const evidence = project.evidence;
+    if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return null;
+    const { scope, network, status, source, checkedAt, note } = evidence;
+    if (typeof scope !== 'string' || typeof network !== 'string' || typeof status !== 'string' ||
+        !Object.hasOwn(evidenceScopes, scope) ||
+        !Object.hasOwn(evidenceStatuses, status) ||
+        !Object.hasOwn(evidenceNetworks, network) ||
+        !webUrl(source, true) ||
+        typeof checkedAt !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(checkedAt)) return null;
+    const date = new Date(checkedAt + 'T00:00:00Z');
+    const today = new Date().toISOString().slice(0, 10);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== checkedAt ||
+        checkedAt > today) return null;
+    if (scope === 'documentation' && (status !== 'published' || network !== 'not-applicable')) return null;
+    if (scope === 'release' && (status !== 'published' || network !== 'unknown')) return null;
+    if (scope === 'deployment' && (status === 'published' || !['mainnet', 'testnet'].includes(network))) return null;
+    return { scope, network, status, source, checkedAt, note: typeof note === 'string' ? note.trim() : '' };
+}
 
 // Theme Switcher Logic
 const themeToggle = document.getElementById('themeToggle');
@@ -84,6 +154,12 @@ async function fetchProjects() {
         });
 
         allProjects = projects.filter(project => project.publish !== false);
+        const counts = new Map();
+        allProjects.forEach(project => {
+            const name = projectNameKey(project);
+            counts.set(name, (counts.get(name) || 0) + 1);
+        });
+        duplicateNames = new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
         customCategoryOrder = Array.isArray(sortData) ? sortData : [];
 
         // An entry of featured.json is a project name, or { "name", "websiteLink" } when
@@ -145,6 +221,7 @@ function displayUI() {
 
         btn.className = 'filter-btn';
         btn.textContent = category;
+        btn.dataset.category = category;
 
         if (category === activeCategory) {
             btn.classList.add('active');
@@ -193,7 +270,10 @@ function handleSearch(query) {
     gridEl.innerHTML = '';
 
     if (!query) {
-        // Restore active category
+        // Restore the active category and its visual selection.
+        document.querySelectorAll('.filter-btn').forEach(button => {
+            button.classList.toggle('active', button.dataset.category === activeCategory);
+        });
         renderProjects(allProjects, activeCategory);
         return;
     }
@@ -272,6 +352,18 @@ function createCard(project, container) {
 
     projectInfo.appendChild(title);
 
+    const category = document.createElement('span');
+    category.className = 'card-category';
+    category.textContent = project.category || 'Uncategorized';
+    projectInfo.appendChild(category);
+
+    if (duplicateNames.has(projectNameKey(project))) {
+        const location = document.createElement('span');
+        location.className = 'card-location';
+        location.textContent = duplicateLocation(project);
+        projectInfo.appendChild(location);
+    }
+
     if (featuredProjects.includes(project)) {
         card.classList.add('featured');
         const badge = document.createElement('span');
@@ -286,6 +378,38 @@ function createCard(project, container) {
     const description = document.createElement('p');
     description.className = 'description';
     description.textContent = project.description || 'No description available';
+
+    const evidence = readEvidence(project);
+    const evidenceBlock = document.createElement('div');
+    evidenceBlock.className = 'card-evidence';
+    if (evidence) {
+        const label = document.createElement('p');
+        label.className = 'evidence-label';
+        label.textContent = evidenceScopes[evidence.scope] + ' · ' + evidenceStatuses[evidence.status];
+        if (evidence.network !== 'not-applicable') {
+            label.textContent += ' · Network: ' + evidenceNetworks[evidence.network];
+        }
+        evidenceBlock.appendChild(label);
+
+        if (evidence.note) {
+            const note = document.createElement('p');
+            note.textContent = evidence.note;
+            evidenceBlock.appendChild(note);
+        }
+        const sourceLabel = document.createElement('p');
+        const source = document.createElement('a');
+        source.href = webUrl(evidence.source, true).href;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+        source.textContent = 'Source';
+        sourceLabel.appendChild(source);
+        sourceLabel.append(' checked ' + evidence.checkedAt + '. Not a safety or availability assessment.');
+        evidenceBlock.appendChild(sourceLabel);
+    } else {
+        const unknown = document.createElement('p');
+        unknown.textContent = 'Current status not recorded';
+        evidenceBlock.appendChild(unknown);
+    }
 
     // Action Links
     const actions = document.createElement('div');
@@ -372,6 +496,7 @@ function createCard(project, container) {
     // Assemble Card
     card.appendChild(cardHeader);
     card.appendChild(description);
+    card.appendChild(evidenceBlock);
 
     if (actions.children.length > 0) {
         card.appendChild(actions);

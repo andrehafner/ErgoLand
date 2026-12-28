@@ -71,6 +71,20 @@ If you're unsure, paste the whole file into [jsonlint.com](https://jsonlint.com)
 | `githubLink2` | No | A second repository, if you have one. Leave the line out if not. |
 | `logo` | No | Path to your uploaded logo, e.g. `logo/project/myproject.png`, or `null`. |
 | `publish` | No | Set to `false` to hide a project without deleting it. Leave the line out otherwise. |
+| `evidence` | No | Source-backed information about documentation, a deployment, or a published release. Omit it if the status is unknown. |
+
+### Optional evidence
+
+Keep the existing category, project links and visibility unchanged. An `evidence` object is optional and has these fields:
+
+- `scope`: `documentation`, `deployment` or `release`.
+- `status`: `published` for documentation and releases; `public-beta`, `experimental`, `paused` or `retired` for deployments.
+- `network`: `mainnet`, `testnet`, `not-applicable` (documentation), or `unknown` (release-only observations).
+- `source`: an HTTPS public-source URL without embedded credentials (e.g. the relevant project announcement).
+- `checkedAt`: UTC date of reading the source, as YYYY-MM-DD.
+- `note`: optional plain text describing what the source supports and important limits.
+
+This describes the evidence, not a safety, trust or current availability rating. Unknown fields or incomplete evidence display no positive status. Only add observations backed by the linked source; reading a release announcement does not establish installation, compatibility, or app-store availability. Do not make deployment or safety claims from a documentation page alone.
 
 ### Categories
 
